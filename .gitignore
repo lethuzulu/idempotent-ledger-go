@@ -1,0 +1,11 @@
+# Binaries
+/idempotent-ledger-go
+/cmd/server/server
+
+# Environment
+.env
+
+# Go toolchain
+*.test
+*.out
+vendor/
