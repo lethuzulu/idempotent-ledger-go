@@ -18,8 +18,7 @@ type Db struct {
 	pool *pgxpool.Pool
 }
 
-// New connects to Postgres and returns a Db. The pool is configured with
-// a maximum of 10 connections, matching the Rust project's PgPoolOptions.
+// New connects to Postgres and returns a Db. The pool is capped at 10 connections.
 func New(ctx context.Context, databaseURL string) (*Db, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
@@ -39,8 +38,7 @@ func New(ctx context.Context, databaseURL string) (*Db, error) {
 	return &Db{pool: pool}, nil
 }
 
-// Pool returns the underlying pgxpool, used by tests that need to set up
-// fixtures directly.
+// Pool returns the underlying pgxpool, used by tests to set up fixtures directly.
 func (d *Db) Pool() *pgxpool.Pool {
 	return d.pool
 }
@@ -52,7 +50,6 @@ func (d *Db) Close() {
 
 // Migrate runs all pending up migrations from the migrations/ directory.
 func Migrate(databaseURL string) error {
-	// golang-migrate expects the pgx/v5 driver scheme
 	pgxURL := "pgx5://" + databaseURL[len("postgres://"):]
 
 	m, err := migrate.New("file://migrations", pgxURL)

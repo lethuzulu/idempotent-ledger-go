@@ -16,7 +16,6 @@ import (
 // Tx is a type alias so callers don't import pgx directly.
 type Tx pgx.Tx
 
-// BeginTx starts a new transaction.
 func (d *Db) BeginTx(ctx context.Context) (pgx.Tx, error) {
 	tx, err := d.pool.Begin(ctx)
 	if err != nil {
@@ -25,9 +24,6 @@ func (d *Db) BeginTx(ctx context.Context) (pgx.Tx, error) {
 	return tx, nil
 }
 
-// --- Account queries ---------------------------------------------------------
-
-// GetBalance returns the current balance of an account.
 func (d *Db) GetBalance(ctx context.Context, accountID uuid.UUID) (int64, error) {
 	var balance int64
 	err := d.pool.QueryRow(ctx,
@@ -63,7 +59,7 @@ func LockAccounts(ctx context.Context, tx pgx.Tx, a, b uuid.UUID) error {
 	return nil
 }
 
-// ApplyEntry updates the account balance and inserts a ledger entry, all within tx.
+// ApplyEntry updates the account balance and inserts a ledger entry within tx.
 // A negative amount is a debit; positive is a credit.
 // If the CHECK constraint fires (balance < 0), InsufficientFunds is returned.
 func ApplyEntry(ctx context.Context, tx pgx.Tx, accountID, transferID uuid.UUID, amount int64) error {
@@ -72,7 +68,6 @@ func ApplyEntry(ctx context.Context, tx pgx.Tx, accountID, transferID uuid.UUID,
 		amount, accountID,
 	)
 	if err != nil {
-		// PostgreSQL error code 23514 = check_violation (balance_non_negative)
 		if isCheckViolation(err) {
 			return ledgererrors.InsufficientFunds(accountID)
 		}
@@ -117,7 +112,6 @@ func (d *Db) GetTransfer(ctx context.Context, transferID uuid.UUID) (types.Trans
 		return types.TransferResult{}, ledgererrors.Database(err)
 	}
 
-	// Expect exactly two rows: debit (negative) and credit (positive)
 	if len(collected) != 2 {
 		return types.TransferResult{}, ledgererrors.TransferNotFound(transferID)
 	}
@@ -136,10 +130,6 @@ func (d *Db) GetTransfer(ctx context.Context, transferID uuid.UUID) (types.Trans
 	}, nil
 }
 
-// --- Idempotency key queries --------------------------------------------------
-
-// CacheResult stores a TransferResult against an idempotency key inside tx.
-// ON CONFLICT DO NOTHING means concurrent duplicates are silently ignored.
 func CacheResult(ctx context.Context, tx pgx.Tx, key types.IdempotencyKey, result types.TransferResult) error {
 	b, err := json.Marshal(result)
 	if err != nil {
@@ -155,8 +145,6 @@ func CacheResult(ctx context.Context, tx pgx.Tx, key types.IdempotencyKey, resul
 	return nil
 }
 
-// GetCachedResult looks up a previously stored TransferResult for key, inside tx.
-// Returns nil, nil when the key has not been seen before.
 func GetCachedResult(ctx context.Context, tx pgx.Tx, key types.IdempotencyKey) (*types.TransferResult, error) {
 	var raw []byte
 	err := tx.QueryRow(ctx,
@@ -177,11 +165,7 @@ func GetCachedResult(ctx context.Context, tx pgx.Tx, key types.IdempotencyKey) (
 	return &result, nil
 }
 
-// --- helpers -----------------------------------------------------------------
-
-// isCheckViolation returns true for PostgreSQL error code 23514.
 func isCheckViolation(err error) bool {
-	// pgx wraps pg errors — check the SQLState field.
 	type pgErr interface{ SQLState() string }
 	var pe pgErr
 	if errors.As(err, &pe) {

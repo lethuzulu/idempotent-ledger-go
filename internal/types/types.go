@@ -6,12 +6,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// AccountID is a newtype over UUID, matching Rust's AccountId.
+// AccountID is a UUID-typed account identifier.
 type AccountID uuid.UUID
 
 func (a AccountID) String() string { return uuid.UUID(a).String() }
 
-// TransferID is a newtype over UUID, matching Rust's TransferId.
+// TransferID is a UUID-typed transfer identifier.
 type TransferID uuid.UUID
 
 func (t TransferID) String() string { return uuid.UUID(t).String() }
@@ -19,8 +19,7 @@ func (t TransferID) String() string { return uuid.UUID(t).String() }
 // NewTransferID generates a fresh random transfer ID.
 func NewTransferID() TransferID { return TransferID(uuid.New()) }
 
-// IdempotencyKey is a validated non-empty string of at most 255 characters,
-// matching the Rust IdempotencyKey newtype.
+// IdempotencyKey is a validated non-empty string of at most 255 characters.
 type IdempotencyKey struct {
 	value string
 }
@@ -57,7 +56,7 @@ type TransferRequest struct {
 	TransferID     TransferID
 }
 
-// TransferResult is returned by the service and serialised as the HTTP response.
+// TransferResult is the HTTP response body for transfer operations.
 type TransferResult struct {
 	TransferID  TransferID `json:"transfer_id"`
 	FromAccount AccountID  `json:"from_account"`

@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/lethuzulu/idempotent-ledger-go/internal/db"
 	ledgererrors "github.com/lethuzulu/idempotent-ledger-go/internal/errors"
 	"github.com/lethuzulu/idempotent-ledger-go/internal/ledger"
@@ -39,14 +38,12 @@ func setup(t *testing.T) (*ledger.LedgerService, types.AccountID, types.AccountI
 
 	pool := database.Pool()
 
-	// Wipe all data so each test starts clean
 	_, err = pool.Exec(ctx,
 		"TRUNCATE TABLE idempotency_keys, ledger_entries, accounts RESTART IDENTITY CASCADE")
 	if err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 
-	// Create Alice with 10 000 cents and Bob with 0
 	var aliceID, bobID uuid.UUID
 	err = pool.QueryRow(ctx,
 		"INSERT INTO accounts (owner, balance) VALUES ('alice', 10000) RETURNING id").
@@ -76,8 +73,7 @@ func mustKey(t *testing.T, s string) types.IdempotencyKey {
 	return k
 }
 
-func mustMoney(t *testing.T, cents int64) types.Money {
-	t.Helper()
+func mustMoney(t *testing.T, cents int64) types.Money {	t.Helper()
 	m, err := types.FromCents(cents)
 	if err != nil {
 		t.Fatalf("FromCents(%d): %v", cents, err)
@@ -85,10 +81,6 @@ func mustMoney(t *testing.T, cents int64) types.Money {
 	return m
 }
 
-// --- tests -------------------------------------------------------------------
-
-// Test 1: 10 concurrent goroutines submit the same idempotency key.
-// Exactly one transfer should be applied; all return the same transfer_id.
 func TestSameKeyConcurrentProducesOneTransfer(t *testing.T) {
 	svc, alice, bob := setup(t)
 	ctx := context.Background()
@@ -120,14 +112,12 @@ func TestSameKeyConcurrentProducesOneTransfer(t *testing.T) {
 	}
 	wg.Wait()
 
-	// All 10 calls must succeed
 	for i, r := range results {
 		if r.err != nil {
 			t.Errorf("goroutine %d: unexpected error: %v", i, r.err)
 		}
 	}
 
-	// All results must reference the same transfer_id
 	ids := make(map[types.TransferID]struct{})
 	for _, r := range results {
 		if r.err == nil {
@@ -138,7 +128,6 @@ func TestSameKeyConcurrentProducesOneTransfer(t *testing.T) {
 		t.Errorf("expected exactly 1 unique transfer_id, got %d", len(ids))
 	}
 
-	// Alice should have lost exactly 1000 cents — not 10 000
 	balance, err := svc.GetBalance(ctx, alice)
 	if err != nil {
 		t.Fatalf("GetBalance: %v", err)
@@ -148,8 +137,6 @@ func TestSameKeyConcurrentProducesOneTransfer(t *testing.T) {
 	}
 }
 
-// Test 2: a transfer for more than the account balance is rejected with
-// InsufficientFunds; the balance must be unchanged.
 func TestTransferExceedingBalanceIsRejected(t *testing.T) {
 	svc, alice, _ := setup(t)
 	ctx := context.Background()
@@ -175,9 +162,6 @@ func TestTransferExceedingBalanceIsRejected(t *testing.T) {
 	}
 }
 
-// Test 3: 5 sequential transfers of 1000 cents each.
-// Total moved = 5000. Alice ends at 5000, Bob at 5000.
-// The sum of all balances must be conserved.
 func TestSequentialTransfersMaintainBalanceInvariant(t *testing.T) {
 	svc, alice, bob := setup(t)
 	ctx := context.Background()
@@ -215,6 +199,3 @@ func TestSequentialTransfersMaintainBalanceInvariant(t *testing.T) {
 		t.Errorf("total balance = %d, want 10000", aliceBal+bobBal)
 	}
 }
-
-// Ensure unused imports don't cause build failures in the test file
-var _ pgx.Tx

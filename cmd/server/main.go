@@ -54,8 +54,6 @@ func main() {
 	}
 }
 
-// --- handlers ----------------------------------------------------------------
-
 func transferHandler(svc *ledger.LedgerService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
@@ -142,8 +140,6 @@ func balanceHandler(svc *ledger.LedgerService) http.HandlerFunc {
 	}
 }
 
-// --- response helpers --------------------------------------------------------
-
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -154,18 +150,14 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
 
-// writeServiceError maps a LedgerError to the correct HTTP status, mirroring
-// the Rust IntoResponse impl.
 func writeServiceError(w http.ResponseWriter, err error) {
 	status := ledgererrors.HTTPStatus(err)
 
-	// DuplicateKey is a 200 with a "replayed" body, not an error response
 	if ledgererrors.IsDuplicateKey(err) {
 		writeJSON(w, http.StatusOK, map[string]bool{"replayed": true})
 		return
 	}
 
-	// Hide internal details for server errors
 	message := err.Error()
 	var le *ledgererrors.LedgerError
 	if errors.As(err, &le) && status == http.StatusInternalServerError {

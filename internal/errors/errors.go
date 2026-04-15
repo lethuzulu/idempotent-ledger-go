@@ -8,8 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// LedgerError is the typed error enum for the ledger service,
-// mirroring Rust's LedgerError variants exactly.
+// LedgerError is the typed error for the ledger service.
 type LedgerError struct {
 	kind    ledgerErrorKind
 	message string
@@ -29,8 +28,6 @@ const (
 )
 
 func (e *LedgerError) Error() string { return e.message }
-
-// Constructors — one per Rust variant.
 
 func InsufficientFunds(accountID uuid.UUID) *LedgerError {
 	return &LedgerError{
@@ -100,8 +97,7 @@ func isKind(err error, k ledgerErrorKind) bool {
 	return errors.As(err, &le) && le.kind == k
 }
 
-// HTTPStatus maps each variant to its HTTP status code, matching the Rust
-// IntoResponse impl exactly.
+// HTTPStatus maps each error variant to its HTTP status code.
 func HTTPStatus(err error) int {
 	var le *LedgerError
 	if !errors.As(err, &le) {
@@ -111,7 +107,6 @@ func HTTPStatus(err error) int {
 	case kindInsufficientFunds:
 		return http.StatusUnprocessableEntity
 	case kindDuplicateKey:
-		// 200 — idempotent replay is not an error
 		return http.StatusOK
 	case kindInvalidAmount, kindInvalidIdempotencyKey:
 		return http.StatusBadRequest
